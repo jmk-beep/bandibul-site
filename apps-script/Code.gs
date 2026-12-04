@@ -1142,6 +1142,8 @@ function storyPublic_(s) {
 }
 
 const PUBLIC_ACTIONS_ = {
+  // 업무시스템 웹앱(사진첩 → 반딧불이야기 올리기)이 글을 쓴 직후 부릅니다. 글 목록 캐시만 비웁니다.
+  refreshStories: function () { invalidateCache_(CACHE_KEY_STORIES); return true; },
   // 메인 화면에 필요한 모든 데이터를 한 번에 돌려줍니다.
   home: function (p) {
     if (!p.silent) updateVisitorCounts();
