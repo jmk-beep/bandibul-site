@@ -22,6 +22,22 @@ const HERO_MOBILE_QUERY = '(max-width: 768px)';
 
 const $ = function (id) { return document.getElementById(id); };
 
+// ----- 새로고침(F5, Ctrl+F5)하면 항상 메인 화면부터 -----
+// 글을 보다가 새로고침해도 그 글이 아니라 홈페이지 첫 화면이 나옵니다.
+// (글 주소를 복사해서 처음 여는 경우에는 그 글이 그대로 열립니다.)
+const IS_PAGE_RELOAD = (function () {
+    try {
+        const nav = performance.getEntriesByType('navigation')[0];
+        if (nav) return nav.type === 'reload';
+    } catch (e) { /* 옛 브라우저 */ }
+    return !!(performance.navigation && performance.navigation.type === 1);
+})();
+if (IS_PAGE_RELOAD) {
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    if (location.search || location.hash) history.replaceState(null, '', location.pathname);
+    window.scrollTo(0, 0);
+}
+
 function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
         return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -58,6 +74,7 @@ function updateLayoutMetrics() {
 window.addEventListener('resize', updateLayoutMetrics);
 window.addEventListener('orientationchange', updateLayoutMetrics);
 window.addEventListener('load', updateLayoutMetrics);
+if (IS_PAGE_RELOAD) window.addEventListener('load', function () { window.scrollTo(0, 0); });
 setTimeout(updateLayoutMetrics, 300);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(updateLayoutMetrics);
 updateLayoutMetrics();
