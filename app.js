@@ -419,6 +419,8 @@ function openAnnouncementModal(id) {
     const a = ANN_BY_ID[id];
     if (!a) return;
     $('modalTitle').textContent = a.title;
+    // 식단표는 월~토 달력 표라서 팝업을 넓게 (토요일까지 한눈에)
+    document.querySelector('#announcementModal .modal-content').classList.toggle('modal-content-wide', a.category === '식단표');
     $('modalBody').innerHTML = a.content ? String(a.content).replace(/\n/g, '<br>') : '<p>내용이 준비되지 않았습니다.</p>';
 
     const box = $('modalAttachment');
