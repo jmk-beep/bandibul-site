@@ -1258,6 +1258,11 @@ html {
         max-width: 900px;
         max-height: 88vh;
     }
+    .modal-content-wide {
+        width: 96%;
+        max-width: 1200px;
+        max-height: 90vh;
+    }
     .modal-content h3 {
         font-size: 1.7rem;
         color: var(--primary-color);
