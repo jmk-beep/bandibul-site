@@ -131,8 +131,8 @@
   // ----- 채팅 -----
   function showChat() {
     $('#app').innerHTML = '<header><img src="icon-192.png" alt=""><b>반디온<small>반딧불 업무 도우미</small></b><button id="menu">설정</button></header><div id="log"></div>'
-      + '<footer><button id="mic" title="말로 하기" style="display:none">말하기</button><textarea id="tx" rows="1" placeholder="예) 오늘 3시~4시 레이로 복지관 다녀왔어요"></textarea><button id="send" title="보내기">보내기</button></footer>';
-    bot((st.이름 || '') + ' 님, 차량 운행 내용을 적거나 말해 주세요.\n예) 오늘 3시부터 4시까지 레이로 천안시장애인종합복지관, 이용자 프로그램 지원, 4명, 계기판 83235km');
+      + '<footer><button id="mic" title="말로 하기" style="display:none">말하기</button><textarea id="tx" rows="1" placeholder="적거나 [말하기]를 눌러 말해 주세요"></textarea><button id="send" title="보내기">보내기</button></footer>';
+    bot((st.이름 || '') + ' 님, 무엇을 넣을까요? 적거나 말해 주세요.\n- 차량 운행: 오늘 3시부터 4시까지 레이로 복지관, 이용자 프로그램 지원, 4명, 계기판 83235km\n- 휴가 신청: 다음 주 월요일 연가 쓸게요, 대행은 엄정연');
     call('me').then(r => { if (r.ok) ME = r; });
     const tx = $('#tx');
     tx.oninput = () => { tx.style.height = 'auto'; tx.style.height = Math.min(tx.scrollHeight, 140) + 'px'; };
@@ -170,38 +170,42 @@
   }
 
   // 확인 카드: AI가 채운 칸을 보여 주고 고칠 수 있게. [저장]을 눌러야 저장
+  // c = { kind, title, fields: [{k, label, type, options, k2, ph}], 칸, need, needLabels } (업무시스템 앱.gs appCard_)
   function card(c) {
     document.querySelectorAll('.card:not(.done)').forEach(x => { x.classList.add('done'); x.querySelectorAll('input,select,button').forEach(i => { i.disabled = true; }); });
-    const f = Object.assign({}, c.칸 || {}); draft = f;
-    const cars = (ME && ME.cars) || (f.차량번호 ? [{ 차량번호: f.차량번호, 차종: c.차종 || f.차량번호 }] : []);
-    const kinds = (ME && ME.kinds) || ['업무', '출장', '이용자 이동', '등교', '기타'];
-    const miss = k => (c.need || []).indexOf(k) !== -1 ? ' miss' : '';
+    if (!c.fields) return bot('앱을 닫았다가 다시 열어 주세요. (새 화면이 있어요)', 'err');
+    const f = Object.assign({}, c.칸 || {}); draft = { kind: c.kind, 칸: f };
+    const need = c.need || [], labels = c.needLabels || {};
     const v = k => esc(f[k] == null ? '' : f[k]);
+    const one = (fd, k) => {
+      const cls = need.indexOf(k) !== -1 ? ' class="miss"' : '';
+      if (fd.type === 'select') {
+        const opts = (fd.options || []).map(o => typeof o === 'string' ? { v: o, t: o } : o);
+        const has = opts.some(o => String(o.v) === String(f[k] == null ? '' : f[k]));
+        return '<select data-k="' + k + '"' + cls + '>' + (opts.some(o => o.v === '') ? '' : '<option value="">고르기</option>')
+          + (!has && f[k] ? '<option selected>' + v(k) + '</option>' : '')
+          + opts.map(o => '<option value="' + esc(o.v) + '"' + (String(o.v) === String(f[k] == null ? '' : f[k]) ? ' selected' : '') + '>' + esc(o.t) + '</option>').join('') + '</select>';
+      }
+      const type = { number: 'number', date: 'date', time: 'time', tel: 'tel' }[fd.type] || 'text';
+      return '<input type="' + type + '"' + (type === 'number' || type === 'tel' ? ' inputmode="' + (type === 'tel' ? 'tel' : 'numeric') + '"' : '') + ' data-k="' + k + '" value="' + v(k) + '"' + cls + (fd.ph ? ' placeholder="' + esc(fd.ph) + '"' : '') + '>';
+    };
     const d = document.createElement('div'); d.className = 'card';
-    d.innerHTML = '<h3>차량 운행 기록</h3><div class="g">'
-      + '<label>차량</label><select data-k="차량번호" class="' + miss('차량번호') + '"><option value="">고르기</option>' + cars.map(x => '<option value="' + esc(x.차량번호) + '"' + (x.차량번호 === f.차량번호 ? ' selected' : '') + '>' + esc(x.차종 + ' (' + x.차량번호 + ')') + '</option>').join('') + '</select>'
-      + '<label>날짜</label><input type="date" data-k="출발일" value="' + v('출발일') + '" class="' + miss('출발일') + '">'
-      + '<label>시간</label><div class="row2"><input type="time" data-k="출발" value="' + v('출발') + '" class="' + miss('출발') + '"><span>~</span><input type="time" data-k="도착" value="' + v('도착') + '" class="' + miss('도착') + '"></div>'
-      + '<label>구분</label><select data-k="구분"><option value="">고르기</option>' + kinds.map(k => '<option' + (k === f.구분 ? ' selected' : '') + '>' + esc(k) + '</option>').join('') + '</select>'
-      + '<label>목적지</label><input data-k="목적지" value="' + v('목적지') + '">'
-      + '<label>목적</label><input data-k="목적" value="' + v('목적') + '">'
-      + '<label>인원</label><input type="number" inputmode="numeric" data-k="탑승인원" value="' + v('탑승인원') + '" placeholder="운전자 포함">'
-      + '<label>계기판</label><input type="number" inputmode="numeric" data-k="운행누계" value="' + v('운행누계') + '" placeholder="도착했을 때 km">'
-      + '<label>비고</label><input data-k="비고" value="' + v('비고') + '">'
+    d.innerHTML = '<h3>' + esc(c.title || '') + '</h3><div class="g">'
+      + c.fields.map(fd => '<label>' + esc(fd.label) + '</label>' + (fd.k2 ? '<div class="row2">' + one(fd, fd.k) + '<span>~</span>' + one(fd, fd.k2) + '</div>' : one(fd, fd.k))).join('')
       + '</div><div class="act"><button class="s" data-a="no">취소</button><button class="p" data-a="ok">저장</button></div>';
     $('#log').appendChild(d); scroll();
+    const read = () => d.querySelectorAll('[data-k]').forEach(i => { f[i.dataset.k] = i.value; });
     d.querySelectorAll('[data-k]').forEach(i => { i.onchange = () => { f[i.dataset.k] = i.value; if (i.value) i.classList.remove('miss'); }; });
-    d.querySelector('[data-a="no"]').onclick = () => { d.classList.add('done'); d.querySelectorAll('input,select,button').forEach(i => { i.disabled = true; }); draft = null; bot('취소했어요.'); };
+    const close = () => { d.classList.add('done'); d.querySelectorAll('input,select,button').forEach(i => { i.disabled = true; }); draft = null; };
+    d.querySelector('[data-a="no"]').onclick = () => { close(); bot('취소했어요.'); };
     d.querySelector('[data-a="ok"]').onclick = () => {
-      d.querySelectorAll('[data-k]').forEach(i => { f[i.dataset.k] = i.value; });
-      const need = ['차량번호', '출발일', '출발', '도착'].filter(k => !f[k]);
-      if (need.length) { bot('빈 칸을 채워 주세요: ' + need.map(k => ({ 차량번호: '차량', 출발일: '날짜', 출발: '출발 시간', 도착: '도착 시간' })[k]).join(', '), 'err'); return; }
+      read();
+      const miss = Object.keys(labels).filter(k => !f[k]);
+      if (miss.length) { bot('빈 칸을 채워 주세요: ' + miss.map(k => labels[k]).join(', '), 'err'); return; }
       const b = d.querySelector('[data-a="ok"]'); b.disabled = true; b.textContent = '저장하는 중…';
-      const data = Object.assign({}, f, { 도착일: f.도착일 && f.도착일 >= f.출발일 ? f.도착일 : f.출발일 });
-      call('save', { kind: 'car', data: data }).then(r => {
+      call('save', { kind: c.kind, data: Object.assign({}, f) }).then(r => {
         if (!r.ok) { b.disabled = false; b.textContent = '저장'; if (!r.relogin) bot(r.error, 'err'); return; }
-        d.classList.add('done'); d.querySelectorAll('input,select,button').forEach(i => { i.disabled = true; }); b.textContent = '저장됨';
-        draft = null; bot(r.reply);
+        close(); b.textContent = '저장됨'; bot(r.reply);
       });
     };
   }
