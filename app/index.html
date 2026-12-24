@@ -73,7 +73,11 @@
   .filebox { display: flex; flex-direction: column; gap: 6px; padding: 2px; border-radius: 14px; }
   .filebox.miss { box-shadow: 0 0 0 1.5px var(--coral); background: #fff0ee; }
   .filebox .flist { display: flex; flex-wrap: wrap; gap: 6px; } .filebox .flist:empty { display: none; }
-  .fchip { background: #e8f6ec; color: #2b7a46; border-radius: 999px; padding: 5px 11px; font-size: 13.5px; font-weight: 600; }
+  .fchip { display: inline-flex; align-items: center; gap: 6px; background: #e8f6ec; color: #2b7a46; border-radius: 14px; padding: 4px 6px 4px 11px; font-size: 13.5px; font-weight: 600; }
+  .fchip img { width: 40px; height: 40px; object-fit: cover; border-radius: 9px; margin-left: -6px; }
+  .fchip b { background: #fff; color: #b0564c; border-radius: 999px; padding: 3px 9px; font-size: 12.5px; font-weight: 700; }
+  .m.me img { display: block; max-width: 180px; max-height: 180px; border-radius: 12px; margin-bottom: 4px; }
+  #pic { background: #fff; color: var(--ink); border: 1.5px solid #f1e2d0 !important; }
   .fbtn { display: inline-flex; justify-content: center; align-items: center; border: 1.5px dashed #f2a3b4; background: #fff7f9; color: #d94f6e; border-radius: 12px; padding: 10px 12px; font-size: 15px; font-weight: 700; }
   .fph { font-size: 12.5px; color: #9b8b7c; line-height: 1.4; }
   .chipset { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px; border-radius: 14px; }
@@ -105,7 +109,7 @@
   footer textarea { flex: 1; resize: none; font-size: 16px; padding: 11px 14px; border: 1.5px solid #f1e2d0; border-radius: 22px; max-height: 140px; font-family: inherit; background: #fffaf3; color: var(--ink); }
   /* 글 칸 오른쪽 스크롤 막대는 숨김 (스크롤은 그대로 됨) */
   textarea { scrollbar-width: none; -ms-overflow-style: none; } textarea::-webkit-scrollbar { display: none; width: 0; height: 0; }
-  footer button { border: 0; border-radius: 999px; height: 46px; padding: 0 14px; font-size: 14px; font-weight: 700; flex: none; }
+  footer button { border: 0; border-radius: 999px; height: 46px; padding: 0 12px; font-size: 14px; font-weight: 700; flex: none; }
   #mic { background: var(--yellow); color: var(--ink); box-shadow: 0 3px 10px rgba(255,200,40,.4); }
   #mic.on { background: var(--coral); color: #fff; animation: pulse 1.2s infinite; }
   @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(242,101,94,.5); } 100% { box-shadow: 0 0 0 12px rgba(242,101,94,0); } }
@@ -169,7 +173,7 @@
   // ----- 채팅 -----
   function showChat() {
     $('#app').innerHTML = '<header><img src="icon-192.png" alt=""><b>반디온<small>반딧불 업무 도우미</small></b><button id="menu">설정</button></header><div id="log"></div>'
-      + '<footer><button id="mic" title="말로 하기" style="display:none">말하기</button><textarea id="tx" rows="1" placeholder="적거나 [말하기]를 눌러 말해 주세요"></textarea><button id="send" title="보내기">보내기</button></footer>';
+      + '<footer><button id="mic" title="말로 하기" style="display:none">말하기</button><button id="pic" title="사진 보내기">사진</button><input id="picf" type="file" accept="image/*,application/pdf" hidden><textarea id="tx" rows="1" placeholder="적어 주세요"></textarea><button id="send" title="보내기">보내기</button></footer>';
     bot((st.이름 || '') + '님, 어떤 업무를 도와드릴까요?');   // 서버 인사와 같게 (먼저 보였다가 바뀌지 않게)
     const hi = $('#log .m.bot');
     if (window.BDB_SAMSUNG && standalone() && !localStorage.getItem('bdbSamsungTip')) {
@@ -181,6 +185,8 @@
     tx.oninput = () => { tx.style.height = 'auto'; tx.style.height = Math.min(tx.scrollHeight, 140) + 'px'; };
     tx.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } };
     $('#send').onclick = send;
+    $('#pic').onclick = () => { if (!busy) $('#picf').click(); };
+    $('#picf').onchange = () => { const fl = $('#picf').files[0]; $('#picf').value = ''; if (fl) sendPhoto(fl); };
     $('#menu').onclick = menu;
     setupMic();
     if (!standalone() && (deferred || isIOS())) { const d = document.createElement('div'); d.className = 'inst-bar'; d.innerHTML = installHtml(); $('#log').prepend(d); bindInstall(); }
@@ -225,8 +231,8 @@
       const cls = need.indexOf(k) !== -1 ? ' class="miss"' : '';
       if (fd.type === 'file') {   // 사진 찍기·파일 올리기 (출장 공문): 올린 주소는 숨은 칸에 줄마다
         const urls = String(f[k] || '').split('\n').filter(Boolean);
-        return '<div class="filebox' + (cls ? ' miss' : '') + '" data-file="' + k + '"><input type="hidden" data-k="' + k + '" value="' + esc(urls.join('\n')) + '">'
-          + '<div class="flist">' + urls.map((u, i) => '<span class="fchip">' + (i + 1) + '번 파일</span>').join('') + '</div>'
+        return '<div class="filebox' + (cls ? ' miss' : '') + '" data-file="' + k + '" data-what="' + esc(fd.what || '파일') + '"' + (fd.read ? ' data-read="1"' : '') + '><input type="hidden" data-k="' + k + '" value="' + esc(urls.join('\n')) + '">'
+          + '<div class="flist">' + urls.map(fchip).join('') + '</div>'
           + '<label class="fbtn">' + (urls.length ? '더 올리기' : '사진 찍기 · 파일 올리기') + '<input type="file" accept="' + esc(fd.accept || 'image/*') + '" multiple hidden></label>'
           + (fd.ph && !urls.length ? '<div class="fph">' + esc(fd.ph) + '</div>' : '') + '</div>';
       }
@@ -268,28 +274,36 @@
       if (pb) { const o = (pickOpts[k] || []).find(x => x.v === val), sp = pb.querySelector('span'); sp.textContent = (o && o.t) || val; sp.className = ''; pb.classList.remove('miss'); }
       if (el.tagName === 'TEXTAREA' && el.oninput) el.oninput();
     };
-    // 파일 올리기: 사진은 휴대폰에서 줄여서(긴 쪽 2000px), PDF는 그대로. 첫 파일이면 AI가 읽어 빈 칸을 채운다
+    // 파일 올리기: 사진은 휴대폰에서 줄여서(긴 쪽 2000px), PDF는 그대로. AI가 읽는 칸(영수증·공문)은 첫 파일을 읽어 칸을 채운다
     d.querySelectorAll('.filebox input[type=file]').forEach(inp => {
       inp.onchange = async () => {
-        const box = inp.closest('.filebox'), hid = box.querySelector('input[type=hidden]'), k = hid.dataset.k;
+        const box = inp.closest('.filebox'), hid = box.querySelector('input[type=hidden]'), k = hid.dataset.k, what = box.dataset.what;
         const files = Array.from(inp.files || []); inp.value = '';
         for (const file of files) {
-          const first = !hid.value;
-          const w = bot(first ? '공문을 올리고 읽는 중…' : '파일을 올리는 중…', 'wait');
+          const first = !hid.value && !!box.dataset.read;
+          const w = bot(what + (first ? '을 올리고 읽는 중…' : '을 올리는 중…'), 'wait');
           let data;
           try { data = await fileData(file); } catch (er) { w.remove(); bot('파일을 읽지 못했어요: ' + (er.message || er), 'err'); continue; }
-          const r = await call('file', { kind: c.kind, name: file.name || '공문', data: data, read: first });
+          const r = await call('file', { kind: c.kind, field: k, name: file.name || what, data: data, read: first });
           w.remove();
           if (!r.ok) { if (!r.relogin) bot(r.error, 'err'); continue; }
+          if (/^data:image/.test(data)) THUMB[r.url] = data;
           hid.value = (hid.value ? hid.value + '\n' : '') + r.url; f[k] = hid.value; box.classList.remove('miss');
-          const n = hid.value.split('\n').length;
-          box.querySelector('.flist').insertAdjacentHTML('beforeend', '<span class="fchip">' + n + '번 파일</span>');
+          box.querySelector('.flist').insertAdjacentHTML('beforeend', fchip(r.url, hid.value.split('\n').length - 1));
           box.querySelector('.fbtn').firstChild.textContent = '더 올리기';
           const ph = box.querySelector('.fph'); if (ph) ph.remove();
-          if (r.fill) { Object.keys(r.fill).forEach(x => setVal(x, r.fill[x])); bot('공문을 읽어서 칸을 채웠어요. 맞는지 확인해 주세요. (직접 고친 칸은 그대로 뒀어요)'); }
-          else bot(first ? '공문을 올렸어요.' : '파일을 더 올렸어요.');
+          if (r.fill) { Object.keys(r.fill).forEach(x => setVal(x, r.fill[x])); bot(what + '을 읽어서 칸을 채웠어요. 맞는지 확인해 주세요. (직접 고친 칸은 그대로 뒀어요)'); }
+          else bot(what + '을 올렸어요.');
         }
       };
+    });
+    // 올린 파일 빼기
+    d.addEventListener('click', e => {
+      const rm = e.target.closest('.fchip b'); if (!rm || d.classList.contains('done')) return;
+      const chip = rm.closest('.fchip'), box = chip.closest('.filebox'), hid = box.querySelector('input[type=hidden]');
+      hid.value = hid.value.split('\n').filter(u => u && u !== chip.dataset.u).join('\n'); f[hid.dataset.k] = hid.value;
+      box.querySelector('.flist').innerHTML = hid.value.split('\n').filter(Boolean).map(fchip).join('');
+      if (!hid.value) box.querySelector('.fbtn').firstChild.textContent = '사진 찍기 · 파일 올리기';
     });
     // 칩 누르기 · 목록 열기
     d.addEventListener('click', e => {
@@ -326,6 +340,32 @@
         close(); b.textContent = c.danger ? '지웠어요' : '저장됨'; bot(r.reply);
       });
     };
+  }
+
+  // 올린 파일 표시 (이 휴대폰에서 올린 사진은 작은 그림으로)
+  const THUMB = {};
+  const fchip = (u, i) => '<span class="fchip" data-u="' + esc(u) + '">' + (THUMB[u] ? '<img src="' + THUMB[u] + '" alt="">' : '') + (i + 1) + '번<b>빼기</b></span>';
+
+  // 채팅 아래 [사진]: 사진·PDF를 보내면 업무시스템 AI가 무엇인지 보고 맞는 업무 카드를 채워서 띄움 (적어 둔 글은 함께 보냄)
+  function sendPhoto(file) {
+    if (busy) return;
+    const tx = $('#tx'), t = tx.value.trim();
+    tx.value = ''; tx.oninput();
+    busy = true;
+    const w = bot('사진을 보고 있어요…', 'wait');
+    fileData(file).then(data => {
+      const m = document.createElement('div'); m.className = 'm me';
+      if (/^data:image/.test(data)) { const im = document.createElement('img'); im.src = data; m.appendChild(im); } else m.appendChild(document.createTextNode('[PDF] ' + (file.name || '')));
+      if (t) m.appendChild(document.createTextNode(t));
+      $('#log').insertBefore(m, w.parentNode); scroll();
+      return call('photo', { data: data, name: file.name || '', text: t }).then(r => {
+        busy = false; w.remove();
+        if (!r.ok) { if (!r.relogin) bot(r.error, 'err'); return; }
+        if (r.card && /^data:image/.test(data)) Object.keys(r.card.칸 || {}).forEach(k => { const v = String(r.card.칸[k] || ''); if (/^https?:/.test(v) && v.indexOf('\n') === -1) THUMB[v] = data; });
+        if (r.reply) bot(r.reply);
+        if (r.card) card(r.card);
+      });
+    }).catch(er => { busy = false; w.remove(); bot('사진을 읽지 못했어요: ' + (er.message || er), 'err'); });
   }
 
   // 파일 → dataURL (사진은 줄여서 JPEG로)
