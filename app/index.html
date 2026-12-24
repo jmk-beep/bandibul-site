@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#13307f">
+<meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="반디온">
 <meta name="robots" content="noindex">
@@ -196,17 +197,19 @@
       if (rec) { try { rec.stop(); } catch (e) { /* 이미 멈춤 */ } }
     };
     const start = () => {
-      rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = true;
+      rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = false;   // 안드로이드 크롬은 continuous면 같은 말이 여러 번 쌓이는 문제가 있어 한 마디씩 듣고 바로 다시 켠다
       const base = done;
       rec.onresult = e => {
         if (!on) return;
-        let fin = '', mid = '';
-        for (let i = 0; i < e.results.length; i++) (e.results[i].isFinal ? (fin += e.results[i][0].transcript) : (mid += e.results[i][0].transcript));
-        done = base + fin;
-        tx().value = (done + mid).replace(/\s+/g, ' ').trimStart(); tx().oninput();
+        // 한 마디 = 마지막 결과 하나 (앞 결과에 같은 말이 겹쳐 오는 휴대폰이 있어 마지막 것만 씀)
+        const r = e.results[e.results.length - 1], said = String(r[0].transcript || '').trim();
+        if (r.isFinal) { if (said && !done.trimEnd().endsWith(said)) done = base + said; tx().value = done.replace(/\s+/g, ' ').trimStart(); }
+        else tx().value = (base + said).replace(/\s+/g, ' ').trimStart();
+        tx().oninput();
       };
       rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { stop(); bot('마이크를 쓸 수 없어요. 휴대폰 설정에서 브라우저의 마이크 권한을 켜 주세요.', 'err'); } };
-      rec.onend = () => { rec = null; if (on && Date.now() < until) { done = done ? done.trimEnd() + ' ' : ''; try { start(); } catch (e) { stop(); } } else if (on) stop(); };
+      // 다시 켤 때는 칸에 있는 글(끝맺지 못한 말 포함)에 이어 쓴다
+      rec.onend = () => { rec = null; if (on && Date.now() < until) { done = tx().value ? tx().value.trimEnd() + ' ' : ''; try { start(); } catch (e) { stop(); } } else if (on) stop(); };
       rec.start();
     };
     btn.onclick = () => {
