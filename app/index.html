@@ -55,6 +55,8 @@
   .card .g { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 7px 8px; align-items: center; }
   .card .g > *, .card .row2 > input { min-width: 0; }
   .card label { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .card textarea { width: 100%; font-size: 15.5px; line-height: 1.5; padding: 8px 10px; border: 1.5px solid #f1e2d0; border-radius: 12px; background: #fffaf3; color: var(--ink); font-family: inherit; resize: vertical; }
+  .card .g > label { align-self: start; padding-top: 9px; }
   .card input, .card select { width: 100%; font-size: 16px; padding: 8px 10px; border: 1.5px solid #f1e2d0; border-radius: 12px; background: #fffaf3; color: var(--ink); }
   .card input:focus, .card select:focus, footer textarea:focus, .login input:focus, .sheet input:focus { outline: none; border-color: var(--pink); background: #fff; }
   .card .miss { border-color: var(--coral); background: #fff0ee; }
@@ -173,7 +175,7 @@
   // 확인 카드: AI가 채운 칸을 보여 주고 고칠 수 있게. [저장]을 눌러야 저장
   // c = { kind, title, fields: [{k, label, type, options, k2, ph}], 칸, need, needLabels } (업무시스템 앱.gs appCard_)
   function card(c) {
-    document.querySelectorAll('.card:not(.done)').forEach(x => { x.classList.add('done'); x.querySelectorAll('input,select,button').forEach(i => { i.disabled = true; }); });
+    document.querySelectorAll('.card:not(.done)').forEach(x => { x.classList.add('done'); x.querySelectorAll('input,select,textarea,button').forEach(i => { i.disabled = true; }); });
     if (!c.fields) return bot('앱을 닫았다가 다시 열어 주세요. (새 화면이 있어요)', 'err');
     const f = Object.assign({}, c.칸 || {}); draft = { kind: c.kind, 칸: f };
     const need = c.need || [], labels = c.needLabels || {};
@@ -187,6 +189,7 @@
           + (!has && f[k] ? '<option selected>' + v(k) + '</option>' : '')
           + opts.map(o => '<option value="' + esc(o.v) + '"' + (String(o.v) === String(f[k] == null ? '' : f[k]) ? ' selected' : '') + '>' + esc(o.t) + '</option>').join('') + '</select>';
       }
+      if (fd.type === 'area') return '<textarea data-k="' + k + '" rows="' + Math.min(8, Math.max(2, String(f[k] || '').split('\n').length)) + '"' + cls + (fd.ph ? ' placeholder="' + esc(fd.ph) + '"' : '') + '>' + v(k) + '</textarea>';
       const type = { number: 'number', date: 'date', time: 'time', tel: 'tel' }[fd.type] || 'text';
       return '<input type="' + type + '"' + (type === 'number' || type === 'tel' ? ' inputmode="' + (type === 'tel' ? 'tel' : 'numeric') + '"' : '') + ' data-k="' + k + '" value="' + v(k) + '"' + cls + (fd.ph ? ' placeholder="' + esc(fd.ph) + '"' : '') + '>';
     };
@@ -196,8 +199,9 @@
       + '</div><div class="act"><button class="s" data-a="no">취소</button><button class="p" data-a="ok">저장</button></div>';
     $('#log').appendChild(d); scroll();
     const read = () => d.querySelectorAll('[data-k]').forEach(i => { f[i.dataset.k] = i.value; });
+    d.querySelectorAll('textarea[data-k]').forEach(t => { t.oninput = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }; t.oninput(); });   // 글 길이에 맞춰 높이
     d.querySelectorAll('[data-k]').forEach(i => { i.onchange = () => { f[i.dataset.k] = i.value; if (i.value) i.classList.remove('miss'); }; });
-    const close = () => { d.classList.add('done'); d.querySelectorAll('input,select,button').forEach(i => { i.disabled = true; }); draft = null; };
+    const close = () => { d.classList.add('done'); d.querySelectorAll('input,select,textarea,button').forEach(i => { i.disabled = true; }); draft = null; };
     d.querySelector('[data-a="no"]').onclick = () => { close(); bot('취소했어요.'); };
     d.querySelector('[data-a="ok"]').onclick = () => {
       read();
