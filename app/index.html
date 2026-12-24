@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e3a8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="반딧불 업무">
+<meta name="robots" content="noindex">
+<title>반딧불 업무</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>
+  // 반딧불 챗봇 창구 (업무 허브 chat/ 의 웹앱 exec 주소). 업무 기록·비밀번호 확인은 모두 그쪽에서 한다
+  window.BDB_CHAT_URL = 'https://script.google.com/macros/s/AKfycbz06UJ1mca8HG_xMoVIHzypBdX7geUm2XQ_Od_g9PDtQp8Zq8PnCcd54VLd0fHZ6-K4cA/exec';
+</script>
+<style>
+  :root { --c1: #1e3a8a; --c2: #2563eb; --bg: #f3f5f9; --line: #e4e7ec; --muted: #667085; --me: #2563eb; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; background: var(--bg); color: #101828; word-break: keep-all; }
+  body { display: flex; flex-direction: column; height: 100dvh; }
+  header { background: var(--c1); color: #fff; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; display: flex; align-items: center; gap: 10px; }
+  header img { width: 30px; height: 30px; border-radius: 50%; background: #fff; }
+  header b { font-size: 17px; flex: 1; }
+  header button { background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 8px; padding: 6px 10px; font-size: 14px; }
+  #log { flex: 1; overflow-y: auto; padding: 14px 12px 6px; }
+  .m { max-width: 86%; margin: 0 0 10px; padding: 10px 12px; border-radius: 14px; line-height: 1.5; font-size: 15.5px; white-space: pre-wrap; }
+  .m.bot { background: #fff; border: 1px solid var(--line); border-top-left-radius: 4px; }
+  .m.me { background: var(--me); color: #fff; margin-left: auto; border-top-right-radius: 4px; }
+  .m.err { background: #fff1f0; border: 1px solid #fecdca; color: #b42318; }
+  .m.wait { color: var(--muted); }
+  .card { background: #fff; border: 1.5px solid var(--c2); border-radius: 14px; padding: 12px; margin: 0 0 12px; max-width: 520px; }
+  .card h3 { margin: 0 0 8px; font-size: 16px; }
+  .card .g { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 6px 8px; align-items: center; }
+  .card .g > *, .card .row2 > input { min-width: 0; }
+  .card label { font-size: 13px; color: var(--muted); }
+  .card input, .card select { width: 100%; font-size: 16px; padding: 7px 8px; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; }
+  .card .miss { border-color: #f04438; background: #fff6f5; }
+  .card .row2 { display: flex; gap: 6px; align-items: center; } .card .row2 > input { flex: 1; } .card .row2 span { color: var(--muted); }
+  .card .act { display: flex; gap: 8px; margin-top: 10px; }
+  .card.done { border-color: var(--line); opacity: .7; }
+  button.p { background: var(--c2); color: #fff; border: 0; border-radius: 10px; padding: 11px 16px; font-size: 16px; font-weight: 700; flex: 1; }
+  button.s { background: #fff; color: #344054; border: 1px solid #d0d5dd; border-radius: 10px; padding: 11px 14px; font-size: 15px; }
+  button:disabled { opacity: .5; }
+  footer { background: #fff; border-top: 1px solid var(--line); padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); display: flex; gap: 6px; align-items: flex-end; }
+  footer textarea { flex: 1; resize: none; font-size: 16px; padding: 10px 12px; border: 1px solid #d0d5dd; border-radius: 20px; max-height: 140px; font-family: inherit; }
+  footer button { border: 0; border-radius: 20px; height: 44px; padding: 0 12px; font-size: 14px; font-weight: 600; flex: none; }
+  #mic { background: #eef2ff; color: #1e3a8a; } #mic.on { background: #f04438; color: #fff; }
+  #send { background: var(--c2); color: #fff; }
+  .login { margin: auto; width: min(360px, 92vw); background: #fff; border-radius: 18px; padding: 26px 22px; box-shadow: 0 8px 30px rgba(16,24,40,.08); text-align: center; }
+  .login img { width: 84px; height: 84px; }
+  .login h1 { font-size: 20px; margin: 10px 0 4px; } .login p { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+  .login input { width: 100%; font-size: 17px; padding: 12px; border: 1px solid #d0d5dd; border-radius: 10px; margin: 0 0 10px; }
+  .login .msg { color: #b42318; font-size: 14px; min-height: 20px; margin: 0 0 8px; }
+  .hint { font-size: 13px; color: var(--muted); text-align: center; margin: 4px 0 12px; }
+  .sheet { position: fixed; inset: 0; background: rgba(16,24,40,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 9; }
+  .sheet > div { background: #fff; width: 100%; max-width: 480px; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .sheet h3 { margin: 0 0 12px; } .sheet input { width: 100%; font-size: 16px; padding: 11px; border: 1px solid #d0d5dd; border-radius: 10px; margin: 0 0 8px; }
+  .sheet .act { display: flex; gap: 8px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="app" style="display:contents"></div>
+<script>
+(function () {
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const KEY = 'bdbChat';
+  let st = {}; try { st = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { st = {}; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ token: st.token, 이름: st.이름 })); } catch (e) { /* 저장 못 해도 이번엔 씀 */ } };
+  let ME = null, draft = null, busy = false;
+
+  // 창구에 묻기 (text/plain으로 보내면 브라우저가 미리 확인 요청을 하지 않아 Apps Script와 잘 맞는다)
+  function call(action, data) {
+    if (!window.BDB_CHAT_URL) return Promise.resolve({ ok: false, error: '앱 준비 중이에요. 관리자에게 물어봐 주세요.' });
+    const body = JSON.stringify(Object.assign({ action: action, token: st.token || '' }, data || {}));
+    return fetch(window.BDB_CHAT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, redirect: 'follow' })
+      .then(r => r.json())
+      .catch(() => ({ ok: false, error: '인터넷 연결을 확인해 주세요.' }))
+      .then(r => { if (!r.ok && r.relogin) { st.token = ''; save(); showLogin(r.error); } return r; });
+  }
+
+  // ----- 로그인 -----
+  function showLogin(msg) {
+    $('#app').innerHTML = '<div class="login"><img src="icon-192.png" alt=""><h1>반딧불 업무</h1><p>이름과 앱 비밀번호로 들어가요.</p>'
+      + '<input id="li-n" placeholder="이름" autocomplete="username" value="' + esc(st.이름 || '') + '"><input id="li-p" type="password" placeholder="비밀번호" autocomplete="current-password">'
+      + '<div class="msg">' + esc(msg || '') + '</div><button class="p" id="li-go" style="width:100%">들어가기</button>'
+      + '<p style="margin-top:14px;font-size:12.5px">비밀번호는 관리자가 정해 줘요. 들어간 뒤 바꿀 수 있어요.</p></div>';
+    const go = () => {
+      const n = $('#li-n').value.trim(), p = $('#li-p').value;
+      if (!n || !p) { $('.login .msg').textContent = '이름과 비밀번호를 넣어 주세요.'; return; }
+      $('#li-go').disabled = true; $('#li-go').textContent = '확인하는 중…';
+      call('login', { 이름: n, 비밀번호: p }).then(r => {
+        if (!r.ok) { $('.login .msg').textContent = r.error; $('#li-go').disabled = false; $('#li-go').textContent = '들어가기'; return; }
+        st.token = r.token; st.이름 = r.이름; save(); showChat();
+      });
+    };
+    $('#li-go').onclick = go;
+    $('#li-p').onkeydown = e => { if (e.key === 'Enter') go(); };
+  }
+
+  // ----- 채팅 -----
+  function showChat() {
+    $('#app').innerHTML = '<header><img src="icon-192.png" alt=""><b>반딧불 업무</b><button id="menu">설정</button></header><div id="log"></div>'
+      + '<footer><button id="mic" title="말로 하기" style="display:none">말하기</button><textarea id="tx" rows="1" placeholder="예) 오늘 3시~4시 레이로 복지관 다녀왔어요"></textarea><button id="send" title="보내기">보내기</button></footer>';
+    bot((st.이름 || '') + ' 님, 차량 운행 내용을 적거나 말해 주세요.\n예) 오늘 3시부터 4시까지 레이로 천안시장애인종합복지관, 이용자 프로그램 지원, 4명, 계기판 83235km');
+    call('me').then(r => { if (r.ok) ME = r; });
+    const tx = $('#tx');
+    tx.oninput = () => { tx.style.height = 'auto'; tx.style.height = Math.min(tx.scrollHeight, 140) + 'px'; };
+    tx.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } };
+    $('#send').onclick = send;
+    $('#menu').onclick = menu;
+    setupMic();
+  }
+  const scroll = () => { const l = $('#log'); if (l) l.scrollTop = l.scrollHeight; };
+  function bot(t, cls) { const d = document.createElement('div'); d.className = 'm bot' + (cls ? ' ' + cls : ''); d.textContent = t; $('#log').appendChild(d); scroll(); return d; }
+  function me(t) { const d = document.createElement('div'); d.className = 'm me'; d.textContent = t; $('#log').appendChild(d); scroll(); }
+
+  function send() {
+    const tx = $('#tx'), t = tx.value.trim();
+    if (!t || busy) return;
+    tx.value = ''; tx.oninput();
+    me(t);
+    busy = true;
+    const w = bot('확인하는 중…', 'wait');
+    call('chat', { text: t, draft: draft }).then(r => {
+      busy = false; w.remove();
+      if (!r.ok) { if (!r.relogin) bot(r.error, 'err'); return; }
+      if (r.reply) bot(r.reply);
+      if (r.card) card(r.card);
+    });
+  }
+
+  // 확인 카드: AI가 채운 칸을 보여 주고 고칠 수 있게. [저장]을 눌러야 저장
+  function card(c) {
+    document.querySelectorAll('.card:not(.done)').forEach(x => { x.classList.add('done'); x.querySelectorAll('input,select,button').forEach(i => { i.disabled = true; }); });
+    const f = Object.assign({}, c.칸 || {}); draft = f;
+    const cars = (ME && ME.cars) || (f.차량번호 ? [{ 차량번호: f.차량번호, 차종: c.차종 || f.차량번호 }] : []);
+    const kinds = (ME && ME.kinds) || ['업무', '출장', '이용자 이동', '등교', '기타'];
+    const miss = k => (c.need || []).indexOf(k) !== -1 ? ' miss' : '';
+    const v = k => esc(f[k] == null ? '' : f[k]);
+    const d = document.createElement('div'); d.className = 'card';
+    d.innerHTML = '<h3>차량 운행 기록</h3><div class="g">'
+      + '<label>차량</label><select data-k="차량번호" class="' + miss('차량번호') + '"><option value="">고르기</option>' + cars.map(x => '<option value="' + esc(x.차량번호) + '"' + (x.차량번호 === f.차량번호 ? ' selected' : '') + '>' + esc(x.차종 + ' (' + x.차량번호 + ')') + '</option>').join('') + '</select>'
+      + '<label>날짜</label><input type="date" data-k="출발일" value="' + v('출발일') + '" class="' + miss('출발일') + '">'
+      + '<label>시간</label><div class="row2"><input type="time" data-k="출발" value="' + v('출발') + '" class="' + miss('출발') + '"><span>~</span><input type="time" data-k="도착" value="' + v('도착') + '" class="' + miss('도착') + '"></div>'
+      + '<label>구분</label><select data-k="구분"><option value="">고르기</option>' + kinds.map(k => '<option' + (k === f.구분 ? ' selected' : '') + '>' + esc(k) + '</option>').join('') + '</select>'
+      + '<label>목적지</label><input data-k="목적지" value="' + v('목적지') + '">'
+      + '<label>목적</label><input data-k="목적" value="' + v('목적') + '">'
+      + '<label>인원</label><input type="number" inputmode="numeric" data-k="탑승인원" value="' + v('탑승인원') + '" placeholder="운전자 포함">'
+      + '<label>계기판</label><input type="number" inputmode="numeric" data-k="운행누계" value="' + v('운행누계') + '" placeholder="도착했을 때 km">'
+      + '<label>비고</label><input data-k="비고" value="' + v('비고') + '">'
+      + '</div><div class="act"><button class="s" data-a="no">취소</button><button class="p" data-a="ok">저장</button></div>';
+    $('#log').appendChild(d); scroll();
+    d.querySelectorAll('[data-k]').forEach(i => { i.onchange = () => { f[i.dataset.k] = i.value; if (i.value) i.classList.remove('miss'); }; });
+    d.querySelector('[data-a="no"]').onclick = () => { d.classList.add('done'); d.querySelectorAll('input,select,button').forEach(i => { i.disabled = true; }); draft = null; bot('취소했어요.'); };
+    d.querySelector('[data-a="ok"]').onclick = () => {
+      d.querySelectorAll('[data-k]').forEach(i => { f[i.dataset.k] = i.value; });
+      const need = ['차량번호', '출발일', '출발', '도착'].filter(k => !f[k]);
+      if (need.length) { bot('빈 칸을 채워 주세요: ' + need.map(k => ({ 차량번호: '차량', 출발일: '날짜', 출발: '출발 시간', 도착: '도착 시간' })[k]).join(', '), 'err'); return; }
+      const b = d.querySelector('[data-a="ok"]'); b.disabled = true; b.textContent = '저장하는 중…';
+      const data = Object.assign({}, f, { 도착일: f.도착일 && f.도착일 >= f.출발일 ? f.도착일 : f.출발일 });
+      call('save', { kind: 'car', data: data }).then(r => {
+        if (!r.ok) { b.disabled = false; b.textContent = '저장'; if (!r.relogin) bot(r.error, 'err'); return; }
+        d.classList.add('done'); d.querySelectorAll('input,select,button').forEach(i => { i.disabled = true; }); b.textContent = '저장됨';
+        draft = null; bot(r.reply);
+      });
+    };
+  }
+
+  // 말로 하기 (브라우저가 지원할 때만. 안 되면 휴대폰 키보드의 마이크 버튼을 쓰면 돼요)
+  function setupMic() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    const btn = $('#mic'); btn.style.display = '';
+    let rec = null;
+    btn.onclick = () => {
+      if (rec) { rec.stop(); return; }
+      rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = false;
+      const tx = $('#tx'), base = tx.value ? tx.value + ' ' : '';
+      rec.onresult = e => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; tx.value = base + t; tx.oninput(); };
+      rec.onend = () => { rec = null; btn.classList.remove('on'); };
+      rec.onerror = () => { rec = null; btn.classList.remove('on'); };
+      btn.classList.add('on'); rec.start();
+    };
+  }
+
+  // 설정: 비밀번호 바꾸기 · 로그아웃
+  function menu() {
+    const s = document.createElement('div'); s.className = 'sheet';
+    s.innerHTML = '<div><h3>' + esc(st.이름 || '') + ' 님</h3><input id="pw0" type="password" placeholder="지금 비밀번호"><input id="pw1" type="password" placeholder="새 비밀번호 (6자 이상)"><input id="pw2" type="password" placeholder="새 비밀번호 한 번 더">'
+      + '<div class="act"><button class="p" id="pw-go">비밀번호 바꾸기</button></div><div class="act"><button class="s" id="out" style="flex:1">로그아웃</button><button class="s" id="cl" style="flex:1">닫기</button></div>'
+      + '<p class="hint">이 앱은 홈 화면에 추가해 두면 아이콘으로 열 수 있어요.</p></div>';
+    document.body.appendChild(s);
+    s.onclick = e => { if (e.target === s) s.remove(); };
+    s.querySelector('#cl').onclick = () => s.remove();
+    s.querySelector('#out').onclick = () => { st.token = ''; save(); s.remove(); showLogin('로그아웃했어요.'); };
+    s.querySelector('#pw-go').onclick = () => {
+      const a = s.querySelector('#pw0').value, b = s.querySelector('#pw1').value, c = s.querySelector('#pw2').value;
+      if (b !== c) { alertIn(s, '새 비밀번호가 서로 달라요.'); return; }
+      call('passwd', { 비밀번호: a, 새비밀번호: b }).then(r => {
+        if (!r.ok) { if (!r.relogin) alertIn(s, r.error); return; }
+        st.token = r.token; save(); s.remove(); bot(r.reply);
+      });
+    };
+  }
+  function alertIn(s, t) { let m = s.querySelector('.hint.err'); if (!m) { m = document.createElement('p'); m.className = 'hint err'; m.style.color = '#b42318'; s.firstChild.insertBefore(m, s.querySelector('.act')); } m.textContent = t; }
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (st.token) showChat(); else showLogin();
+})();
+</script>
+</body>
+</html>
