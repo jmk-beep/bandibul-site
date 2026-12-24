@@ -133,7 +133,8 @@
     $('#app').innerHTML = '<header><img src="icon-192.png" alt=""><b>반디온<small>반딧불 업무 도우미</small></b><button id="menu">설정</button></header><div id="log"></div>'
       + '<footer><button id="mic" title="말로 하기" style="display:none">말하기</button><textarea id="tx" rows="1" placeholder="적거나 [말하기]를 눌러 말해 주세요"></textarea><button id="send" title="보내기">보내기</button></footer>';
     bot((st.이름 || '') + ' 님, 무엇을 넣을까요? 적거나 말해 주세요.\n- 차량 운행: 오늘 3시부터 4시까지 레이로 복지관, 이용자 프로그램 지원, 4명, 계기판 83235km\n- 휴가 신청: 다음 주 월요일 연가 쓸게요, 대행은 엄정연');
-    call('me').then(r => { if (r.ok) ME = r; });
+    const hi = $('#log .m.bot');
+    call('me').then(r => { if (r.ok) { ME = r; if (r.hello && hi) hi.textContent = r.hello; } });   // 인사·예시는 업무시스템이 (업무가 늘면 저절로)
     const tx = $('#tx');
     tx.oninput = () => { tx.style.height = 'auto'; tx.style.height = Math.min(tx.scrollHeight, 140) + 'px'; };
     tx.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } };
