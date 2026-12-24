@@ -45,8 +45,8 @@
   button:disabled { opacity: .5; }
   footer { background: #fff; border-top: 1px solid var(--line); padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); display: flex; gap: 6px; align-items: flex-end; }
   footer textarea { flex: 1; resize: none; font-size: 16px; padding: 10px 12px; border: 1px solid #d0d5dd; border-radius: 20px; max-height: 140px; font-family: inherit; }
-  footer button { border: 0; border-radius: 50%; width: 44px; height: 44px; font-size: 19px; flex: none; }
-  #mic { background: #eef2ff; } #mic.on { background: #f04438; color: #fff; }
+  footer button { border: 0; border-radius: 20px; height: 44px; padding: 0 12px; font-size: 14px; font-weight: 600; flex: none; }
+  #mic { background: #eef2ff; color: #1e3a8a; } #mic.on { background: #f04438; color: #fff; }
   #send { background: var(--c2); color: #fff; }
   .login { margin: auto; width: min(360px, 92vw); background: #fff; border-radius: 18px; padding: 26px 22px; box-shadow: 0 8px 30px rgba(16,24,40,.08); text-align: center; }
   .login img { width: 84px; height: 84px; }
@@ -102,9 +102,9 @@
 
   // ----- 채팅 -----
   function showChat() {
-    $('#app').innerHTML = '<header><img src="icon-192.png" alt=""><b>반딧불 업무</b><button id="menu">⚙</button></header><div id="log"></div>'
-      + '<footer><button id="mic" title="말로 하기" style="display:none">🎤</button><textarea id="tx" rows="1" placeholder="예) 오늘 3시~4시 레이로 복지관 다녀왔어요"></textarea><button id="send" title="보내기">➤</button></footer>';
-    bot('안녕하세요, ' + (st.이름 || '') + ' 님! 차량 운행을 말이나 글로 알려 주시면 기록해 드려요.\n예) 「오늘 세시부터 네시까지 레이 차량으로 천안시장애인종합복지관 다녀왔어요. 이용자 프로그램 차량 지원, 총 네 명, 계기판 83235km」');
+    $('#app').innerHTML = '<header><img src="icon-192.png" alt=""><b>반딧불 업무</b><button id="menu">설정</button></header><div id="log"></div>'
+      + '<footer><button id="mic" title="말로 하기" style="display:none">말하기</button><textarea id="tx" rows="1" placeholder="예) 오늘 3시~4시 레이로 복지관 다녀왔어요"></textarea><button id="send" title="보내기">보내기</button></footer>';
+    bot((st.이름 || '') + ' 님, 차량 운행 내용을 적거나 말해 주세요.\n예) 오늘 3시부터 4시까지 레이로 천안시장애인종합복지관, 이용자 프로그램 지원, 4명, 계기판 83235km');
     call('me').then(r => { if (r.ok) ME = r; });
     const tx = $('#tx');
     tx.oninput = () => { tx.style.height = 'auto'; tx.style.height = Math.min(tx.scrollHeight, 140) + 'px'; };
@@ -123,7 +123,7 @@
     tx.value = ''; tx.oninput();
     me(t);
     busy = true;
-    const w = bot('생각하는 중…', 'wait');
+    const w = bot('확인하는 중…', 'wait');
     call('chat', { text: t, draft: draft }).then(r => {
       busy = false; w.remove();
       if (!r.ok) { if (!r.relogin) bot(r.error, 'err'); return; }
@@ -141,7 +141,7 @@
     const miss = k => (c.need || []).indexOf(k) !== -1 ? ' miss' : '';
     const v = k => esc(f[k] == null ? '' : f[k]);
     const d = document.createElement('div'); d.className = 'card';
-    d.innerHTML = '<h3>🚗 차량 운행 기록</h3><div class="g">'
+    d.innerHTML = '<h3>차량 운행 기록</h3><div class="g">'
       + '<label>차량</label><select data-k="차량번호" class="' + miss('차량번호') + '"><option value="">고르기</option>' + cars.map(x => '<option value="' + esc(x.차량번호) + '"' + (x.차량번호 === f.차량번호 ? ' selected' : '') + '>' + esc(x.차종 + ' (' + x.차량번호 + ')') + '</option>').join('') + '</select>'
       + '<label>날짜</label><input type="date" data-k="출발일" value="' + v('출발일') + '" class="' + miss('출발일') + '">'
       + '<label>시간</label><div class="row2"><input type="time" data-k="출발" value="' + v('출발') + '" class="' + miss('출발') + '"><span>~</span><input type="time" data-k="도착" value="' + v('도착') + '" class="' + miss('도착') + '"></div>'
@@ -163,13 +163,13 @@
       const data = Object.assign({}, f, { 도착일: f.도착일 && f.도착일 >= f.출발일 ? f.도착일 : f.출발일 });
       call('save', { kind: 'car', data: data }).then(r => {
         if (!r.ok) { b.disabled = false; b.textContent = '저장'; if (!r.relogin) bot(r.error, 'err'); return; }
-        d.classList.add('done'); d.querySelectorAll('input,select,button').forEach(i => { i.disabled = true; }); b.textContent = '저장됨 ✓';
+        d.classList.add('done'); d.querySelectorAll('input,select,button').forEach(i => { i.disabled = true; }); b.textContent = '저장됨';
         draft = null; bot(r.reply);
       });
     };
   }
 
-  // 🎤 말로 하기 (브라우저가 지원할 때만. 안 되면 휴대폰 키보드의 마이크 버튼을 쓰면 돼요)
+  // 말로 하기 (브라우저가 지원할 때만. 안 되면 휴대폰 키보드의 마이크 버튼을 쓰면 돼요)
   function setupMic() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return;
@@ -186,7 +186,7 @@
     };
   }
 
-  // ⚙ 비밀번호 바꾸기 · 로그아웃
+  // 설정: 비밀번호 바꾸기 · 로그아웃
   function menu() {
     const s = document.createElement('div'); s.className = 'sheet';
     s.innerHTML = '<div><h3>' + esc(st.이름 || '') + ' 님</h3><input id="pw0" type="password" placeholder="지금 비밀번호"><input id="pw1" type="password" placeholder="새 비밀번호 (6자 이상)"><input id="pw2" type="password" placeholder="새 비밀번호 한 번 더">'
