@@ -183,20 +183,42 @@
   }
 
   // 말로 하기 (브라우저가 지원할 때만. 안 되면 휴대폰 키보드의 마이크 버튼을 쓰면 돼요)
+  // 한 번 누르면 켜지고 [그만]을 누를 때까지 계속 듣는다. 브라우저가 말이 끊겼다고 스스로 멈추면 바로 다시 켠다 (최대 3분)
   function setupMic() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return;
     const btn = $('#mic'); btn.style.display = '';
-    let rec = null;
-    btn.onclick = () => {
-      if (rec) { rec.stop(); return; }
-      rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = false;
-      const tx = $('#tx'), base = tx.value ? tx.value + ' ' : '';
-      rec.onresult = e => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; tx.value = base + t; tx.oninput(); };
-      rec.onend = () => { rec = null; btn.classList.remove('on'); };
-      rec.onerror = () => { rec = null; btn.classList.remove('on'); };
-      btn.classList.add('on'); rec.start();
+    let on = false, rec = null, done = '', until = 0, timer = null;
+    const tx = () => $('#tx');
+    const stop = () => {
+      on = false; clearTimeout(timer);
+      btn.classList.remove('on'); btn.textContent = '말하기';
+      if (rec) { try { rec.stop(); } catch (e) { /* 이미 멈춤 */ } }
     };
+    const start = () => {
+      rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = true;
+      const base = done;
+      rec.onresult = e => {
+        if (!on) return;
+        let fin = '', mid = '';
+        for (let i = 0; i < e.results.length; i++) (e.results[i].isFinal ? (fin += e.results[i][0].transcript) : (mid += e.results[i][0].transcript));
+        done = base + fin;
+        tx().value = (done + mid).replace(/\s+/g, ' ').trimStart(); tx().oninput();
+      };
+      rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { stop(); bot('마이크를 쓸 수 없어요. 휴대폰 설정에서 브라우저의 마이크 권한을 켜 주세요.', 'err'); } };
+      rec.onend = () => { rec = null; if (on && Date.now() < until) { done = done ? done.trimEnd() + ' ' : ''; try { start(); } catch (e) { stop(); } } else if (on) stop(); };
+      rec.start();
+    };
+    btn.onclick = () => {
+      if (on) { stop(); return; }
+      on = true; until = Date.now() + 180000;
+      done = tx().value ? tx().value.trimEnd() + ' ' : '';
+      btn.classList.add('on'); btn.textContent = '그만';
+      timer = setTimeout(stop, 180000);
+      try { start(); } catch (e) { stop(); }
+    };
+    // 보내기를 누르면 듣기도 끝
+    $('#send').addEventListener('click', () => { if (on) stop(); done = ''; }, true);
   }
 
   // 설정: 비밀번호 바꾸기 · 로그아웃
