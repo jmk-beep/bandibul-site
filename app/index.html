@@ -3,20 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1e3a8a">
+<meta name="theme-color" content="#13307f">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="반딧불 업무">
+<meta name="apple-mobile-web-app-title" content="반디온">
 <meta name="robots" content="noindex">
-<title>반딧불 업무</title>
+<title>반디온</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>
+  // 카카오톡·네이버 등 앱 안의 브라우저에서는 설치가 안 되므로 휴대폰 기본 브라우저로 다시 연다
+  (function () {
+    var ua = navigator.userAgent || '', u = location.href;
+    window.BDB_INAPP = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|; wv\)/i.test(ua);
+    if (/KAKAOTALK/i.test(ua)) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u);
+    else if (window.BDB_INAPP && /Android/i.test(ua)) location.href = 'intent://' + u.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+  })();
+</script>
 <script>
   // 반딧불 챗봇 창구 (업무 허브 chat/ 의 웹앱 exec 주소). 업무 기록·비밀번호 확인은 모두 그쪽에서 한다
   window.BDB_CHAT_URL = 'https://script.google.com/macros/s/AKfycbz06UJ1mca8HG_xMoVIHzypBdX7geUm2XQ_Od_g9PDtQp8Zq8PnCcd54VLd0fHZ6-K4cA/exec';
 </script>
 <style>
-  :root { --c1: #1e3a8a; --c2: #2563eb; --bg: #f3f5f9; --line: #e4e7ec; --muted: #667085; --me: #2563eb; }
+  :root { --c1: #13307f; --c2: #2563eb; --bg: #f3f5f9; --line: #e4e7ec; --muted: #667085; --me: #2563eb; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; font-family: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; background: var(--bg); color: #101828; word-break: keep-all; }
   body { display: flex; flex-direction: column; height: 100dvh; }
@@ -49,7 +58,7 @@
   #mic { background: #eef2ff; color: #1e3a8a; } #mic.on { background: #f04438; color: #fff; }
   #send { background: var(--c2); color: #fff; }
   .login { margin: auto; width: min(360px, 92vw); background: #fff; border-radius: 18px; padding: 26px 22px; box-shadow: 0 8px 30px rgba(16,24,40,.08); text-align: center; }
-  .login img { width: 84px; height: 84px; }
+  .login img { width: 84px; height: 84px; border-radius: 20px; }
   .login h1 { font-size: 20px; margin: 10px 0 4px; } .login p { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
   .login input { width: 100%; font-size: 17px; padding: 12px; border: 1px solid #d0d5dd; border-radius: 10px; margin: 0 0 10px; }
   .login .msg { color: #b42318; font-size: 14px; min-height: 20px; margin: 0 0 8px; }
@@ -58,6 +67,8 @@
   .sheet > div { background: #fff; width: 100%; max-width: 480px; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
   .sheet h3 { margin: 0 0 12px; } .sheet input { width: 100%; font-size: 16px; padding: 11px; border: 1px solid #d0d5dd; border-radius: 10px; margin: 0 0 8px; }
   .sheet .act { display: flex; gap: 8px; margin-top: 6px; }
+  .inst { margin-top: 14px; padding: 12px; border-radius: 12px; background: #fdf3e3; font-size: 13.5px; line-height: 1.6; color: #344054; text-align: left; }
+  .inst-bar .inst { margin: 0 0 12px; }
 </style>
 </head>
 <body>
@@ -83,10 +94,10 @@
 
   // ----- 로그인 -----
   function showLogin(msg) {
-    $('#app').innerHTML = '<div class="login"><img src="icon-192.png" alt=""><h1>반딧불 업무</h1><p>이름과 앱 비밀번호로 들어가요.</p>'
+    $('#app').innerHTML = '<div class="login"><img src="icon-192.png" alt=""><h1>반디온</h1><p>이름과 앱 비밀번호로 들어가요.</p>'
       + '<input id="li-n" placeholder="이름" autocomplete="username" value="' + esc(st.이름 || '') + '"><input id="li-p" type="password" placeholder="비밀번호" autocomplete="current-password">'
       + '<div class="msg">' + esc(msg || '') + '</div><button class="p" id="li-go" style="width:100%">들어가기</button>'
-      + '<p style="margin-top:14px;font-size:12.5px">비밀번호는 관리자가 정해 줘요. 들어간 뒤 바꿀 수 있어요.</p></div>';
+      + '<p style="margin-top:14px;font-size:12.5px">비밀번호는 관리자가 정해 줘요. 들어간 뒤 바꿀 수 있어요.</p>' + installHtml() + '</div>';
     const go = () => {
       const n = $('#li-n').value.trim(), p = $('#li-p').value;
       if (!n || !p) { $('.login .msg').textContent = '이름과 비밀번호를 넣어 주세요.'; return; }
@@ -97,12 +108,13 @@
       });
     };
     $('#li-go').onclick = go;
+    bindInstall();
     $('#li-p').onkeydown = e => { if (e.key === 'Enter') go(); };
   }
 
   // ----- 채팅 -----
   function showChat() {
-    $('#app').innerHTML = '<header><img src="icon-192.png" alt=""><b>반딧불 업무</b><button id="menu">설정</button></header><div id="log"></div>'
+    $('#app').innerHTML = '<header><img src="icon-192.png" alt=""><b>반디온</b><button id="menu">설정</button></header><div id="log"></div>'
       + '<footer><button id="mic" title="말로 하기" style="display:none">말하기</button><textarea id="tx" rows="1" placeholder="예) 오늘 3시~4시 레이로 복지관 다녀왔어요"></textarea><button id="send" title="보내기">보내기</button></footer>';
     bot((st.이름 || '') + ' 님, 차량 운행 내용을 적거나 말해 주세요.\n예) 오늘 3시부터 4시까지 레이로 천안시장애인종합복지관, 이용자 프로그램 지원, 4명, 계기판 83235km');
     call('me').then(r => { if (r.ok) ME = r; });
@@ -112,6 +124,7 @@
     $('#send').onclick = send;
     $('#menu').onclick = menu;
     setupMic();
+    if (!standalone() && (deferred || isIOS())) { const d = document.createElement('div'); d.className = 'inst-bar'; d.innerHTML = installHtml(); $('#log').prepend(d); bindInstall(); }
   }
   const scroll = () => { const l = $('#log'); if (l) l.scrollTop = l.scrollHeight; };
   function bot(t, cls) { const d = document.createElement('div'); d.className = 'm bot' + (cls ? ' ' + cls : ''); d.textContent = t; $('#log').appendChild(d); scroll(); return d; }
@@ -191,8 +204,9 @@
     const s = document.createElement('div'); s.className = 'sheet';
     s.innerHTML = '<div><h3>' + esc(st.이름 || '') + ' 님</h3><input id="pw0" type="password" placeholder="지금 비밀번호"><input id="pw1" type="password" placeholder="새 비밀번호 (6자 이상)"><input id="pw2" type="password" placeholder="새 비밀번호 한 번 더">'
       + '<div class="act"><button class="p" id="pw-go">비밀번호 바꾸기</button></div><div class="act"><button class="s" id="out" style="flex:1">로그아웃</button><button class="s" id="cl" style="flex:1">닫기</button></div>'
-      + '<p class="hint">이 앱은 홈 화면에 추가해 두면 아이콘으로 열 수 있어요.</p></div>';
+      + installHtml() + '</div>';
     document.body.appendChild(s);
+    bindInstall();
     s.onclick = e => { if (e.target === s) s.remove(); };
     s.querySelector('#cl').onclick = () => s.remove();
     s.querySelector('#out').onclick = () => { st.token = ''; save(); s.remove(); showLogin('로그아웃했어요.'); };
@@ -206,6 +220,36 @@
     };
   }
   function alertIn(s, t) { let m = s.querySelector('.hint.err'); if (!m) { m = document.createElement('p'); m.className = 'hint err'; m.style.color = '#b42318'; s.firstChild.insertBefore(m, s.querySelector('.act')); } m.textContent = t; }
+
+  // ----- 휴대폰에 설치 -----
+  // 안드로이드 크롬: 브라우저가 설치 창을 띄울 수 있다고 알려 주면(beforeinstallprompt) [휴대폰에 설치하기] 버튼
+  // 아이폰: 자동 설치 창이 없어서 사파리 공유 버튼 → 홈 화면에 추가 안내
+  let deferred = null;
+  const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  function installHtml() {
+    if (standalone()) return '';
+    let h;
+    if (window.BDB_INAPP) h = '<b>카카오톡 같은 앱 안에서는 설치가 안 돼요.</b><br>오른쪽 위(또는 아래) 메뉴에서 「다른 브라우저로 열기」를 누른 뒤 설치해 주세요.';
+    else if (deferred) h = '<button class="p inst-go" style="width:100%">휴대폰에 반디온 설치하기</button>';
+    else if (isIOS()) h = '<b>아이폰에 설치하기</b><br>사파리 아래쪽 <b>공유 버튼</b>(네모에 위쪽 화살표) → <b>「홈 화면에 추가」</b> → 추가';
+    else h = '<b>휴대폰에 설치하기</b><br>크롬 오른쪽 위 <b>점 세 개 메뉴</b> → <b>「앱 설치」</b> 또는 <b>「홈 화면에 추가」</b>';
+    return '<div class="inst">' + h + '</div>';
+  }
+  function bindInstall() {
+    document.querySelectorAll('.inst-go').forEach(b => { b.onclick = () => {
+      if (!deferred) return;
+      deferred.prompt();
+      deferred.userChoice.finally(() => { deferred = null; document.querySelectorAll('.inst, .inst-bar').forEach(x => x.remove()); });
+    }; });
+  }
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); deferred = e;
+    document.querySelectorAll('.inst').forEach(x => { x.outerHTML = installHtml(); });
+    if ($('#log') && !document.querySelector('.inst-bar')) { const d = document.createElement('div'); d.className = 'inst-bar'; d.innerHTML = installHtml(); $('#log').prepend(d); }
+    bindInstall();
+  });
+  window.addEventListener('appinstalled', () => { document.querySelectorAll('.inst, .inst-bar').forEach(x => x.remove()); });
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (st.token) showChat(); else showLogin();
