@@ -97,6 +97,8 @@
   button:disabled { opacity: .5; }
   footer { background: rgba(255,255,255,.92); border-radius: 22px 22px 0 0; box-shadow: 0 -4px 16px rgba(200,140,110,.12); padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 7px; align-items: flex-end; }
   footer textarea { flex: 1; resize: none; font-size: 16px; padding: 11px 14px; border: 1.5px solid #f1e2d0; border-radius: 22px; max-height: 140px; font-family: inherit; background: #fffaf3; color: var(--ink); }
+  /* 글 칸 오른쪽 스크롤 막대는 숨김 (스크롤은 그대로 됨) */
+  textarea { scrollbar-width: none; -ms-overflow-style: none; } textarea::-webkit-scrollbar { display: none; width: 0; height: 0; }
   footer button { border: 0; border-radius: 999px; height: 46px; padding: 0 14px; font-size: 14px; font-weight: 700; flex: none; }
   #mic { background: var(--yellow); color: var(--ink); box-shadow: 0 3px 10px rgba(255,200,40,.4); }
   #mic.on { background: var(--coral); color: #fff; animation: pulse 1.2s infinite; }
