@@ -20,5 +20,5 @@
 ## 업무허브와의 연결
 - 업무허브 `동기화.gs`가 일정·휴일을 홈페이지 시트 Calendar 등에 쓴다.
 - 업무허브 `사진.gs`(`STORY`)가 사진첩 앨범을 Stories 탭에 쓰고 `STORY.SITE_EXEC?action=refreshStories`를 부른다. 분류 이름은 양쪽이 같아야 한다.
-- `app/`: 휴대폰 홈 화면 챗봇 「반디온」(아이콘 app/icon-*.png, 카카오톡 등 앱 안 브라우저와 안드로이드 삼성 인터넷은 크롬으로 다시 엶(크롬이 없으면 `?stay=1`로 그대로), 설치 안내, 고르기 칸은 칩(6개까지)·아래 목록)(www.littlelight.or.kr/app/). 업무허브 저장소 `chat/`의 챗봇 창구 exec 주소(`app/index.html` `BDB_CHAT_URL`)에 POST. 로그인·AI·저장은 업무허브 `앱.gs`.
+- `app/`: 휴대폰 홈 화면 챗봇 「반디온」(아이콘 app/icon-*.png, 카카오톡 등 앱 안 브라우저와 안드로이드 삼성 인터넷은 크롬으로 다시 엶(크롬이 없으면 `?stay=1`로 그대로), 설치 안내, 고르기 칸은 칩(6개까지)·아래 목록, 파일 칸(type file: 사진은 줄여서 `file` 요청, 첫 파일은 AI가 읽어 직접 안 고친 칸을 채움))(www.littlelight.or.kr/app/). 업무허브 저장소 `chat/`의 챗봇 창구 exec 주소(`app/index.html` `BDB_CHAT_URL`)에 POST. 로그인·AI·저장은 업무허브 `앱.gs`.
 - 오른쪽 도구모음 「업무시스템」 버튼 = 업무허브 웹앱 주소 (`app.js` `WORK_SYSTEM_URL`).
