@@ -70,6 +70,12 @@
   .card input, .card select { width: 100%; font-size: 16px; padding: 8px 10px; border: 1.5px solid #f1e2d0; border-radius: 12px; background: #fffaf3; color: var(--ink); }
   .card input:focus, .card select:focus, footer textarea:focus, .login input:focus, .sheet input:focus { outline: none; border-color: var(--pink); background: #fff; }
   .card .miss { border-color: var(--coral); background: #fff0ee; }
+  .filebox { display: flex; flex-direction: column; gap: 6px; padding: 2px; border-radius: 14px; }
+  .filebox.miss { box-shadow: 0 0 0 1.5px var(--coral); background: #fff0ee; }
+  .filebox .flist { display: flex; flex-wrap: wrap; gap: 6px; } .filebox .flist:empty { display: none; }
+  .fchip { background: #e8f6ec; color: #2b7a46; border-radius: 999px; padding: 5px 11px; font-size: 13.5px; font-weight: 600; }
+  .fbtn { display: inline-flex; justify-content: center; align-items: center; border: 1.5px dashed #f2a3b4; background: #fff7f9; color: #d94f6e; border-radius: 12px; padding: 10px 12px; font-size: 15px; font-weight: 700; }
+  .fph { font-size: 12.5px; color: #9b8b7c; line-height: 1.4; }
   .chipset { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px; border-radius: 14px; }
   .chipset.miss { box-shadow: 0 0 0 1.5px var(--coral); background: #fff0ee; }
   .chip { border: 1.5px solid #f1e2d0; background: #fffaf3; color: var(--ink); border-radius: 999px; padding: 7px 13px; font-size: 14.5px; line-height: 1.2; }
@@ -217,6 +223,13 @@
     const pickOpts = {};
     const one = (fd, k) => {
       const cls = need.indexOf(k) !== -1 ? ' class="miss"' : '';
+      if (fd.type === 'file') {   // 사진 찍기·파일 올리기 (출장 공문): 올린 주소는 숨은 칸에 줄마다
+        const urls = String(f[k] || '').split('\n').filter(Boolean);
+        return '<div class="filebox' + (cls ? ' miss' : '') + '" data-file="' + k + '"><input type="hidden" data-k="' + k + '" value="' + esc(urls.join('\n')) + '">'
+          + '<div class="flist">' + urls.map((u, i) => '<span class="fchip">' + (i + 1) + '번 파일</span>').join('') + '</div>'
+          + '<label class="fbtn">' + (urls.length ? '더 올리기' : '사진 찍기 · 파일 올리기') + '<input type="file" accept="' + esc(fd.accept || 'image/*') + '" multiple hidden></label>'
+          + (fd.ph && !urls.length ? '<div class="fph">' + esc(fd.ph) + '</div>' : '') + '</div>';
+      }
       if (fd.type === 'select') {
         // 휴대폰 기본 목록 대신: 6개까지는 누르는 칩, 더 많으면 아래에서 올라오는 목록 (값은 숨은 칸에)
         const opts = (fd.options || []).map(o => typeof o === 'string' ? { v: o, t: o } : o);
@@ -242,6 +255,42 @@
       + '<div class="act"><button class="s" data-a="no">취소</button><button class="p' + (c.danger ? ' danger' : '') + '" data-a="ok">' + esc(c.okLabel || '저장') + '</button></div>';
     if (!c.fields.length) d.querySelector('.g').remove();
     $('#log').appendChild(d); scroll();
+    // 칸에 값 넣기 (AI가 공문에서 읽은 값): 직원이 직접 고친 칸은 그대로 두고 나머지는 공문 값으로
+    const touched = {};
+    d.addEventListener('input', e => { const x = e.target.closest('[data-k]'); if (x) touched[x.dataset.k] = 1; });
+    const setVal = (k, val) => {
+      if (val === undefined || val === null || val === '' || touched[k]) return;
+      const el = d.querySelector('[data-k="' + k + '"]'); if (!el || el.value === String(val)) return;
+      val = String(val);
+      const set = el.closest('.chipset'), pb = el.closest('.pickbtn');
+      if (set) { const ch = Array.from(set.querySelectorAll('.chip')).find(x => x.dataset.v === val); if (ch) ch.click(); return; }
+      el.value = val; f[k] = val; el.classList.remove('miss');
+      if (pb) { const o = (pickOpts[k] || []).find(x => x.v === val), sp = pb.querySelector('span'); sp.textContent = (o && o.t) || val; sp.className = ''; pb.classList.remove('miss'); }
+      if (el.tagName === 'TEXTAREA' && el.oninput) el.oninput();
+    };
+    // 파일 올리기: 사진은 휴대폰에서 줄여서(긴 쪽 2000px), PDF는 그대로. 첫 파일이면 AI가 읽어 빈 칸을 채운다
+    d.querySelectorAll('.filebox input[type=file]').forEach(inp => {
+      inp.onchange = async () => {
+        const box = inp.closest('.filebox'), hid = box.querySelector('input[type=hidden]'), k = hid.dataset.k;
+        const files = Array.from(inp.files || []); inp.value = '';
+        for (const file of files) {
+          const first = !hid.value;
+          const w = bot(first ? '공문을 올리고 읽는 중…' : '파일을 올리는 중…', 'wait');
+          let data;
+          try { data = await fileData(file); } catch (er) { w.remove(); bot('파일을 읽지 못했어요: ' + (er.message || er), 'err'); continue; }
+          const r = await call('file', { kind: c.kind, name: file.name || '공문', data: data, read: first });
+          w.remove();
+          if (!r.ok) { if (!r.relogin) bot(r.error, 'err'); continue; }
+          hid.value = (hid.value ? hid.value + '\n' : '') + r.url; f[k] = hid.value; box.classList.remove('miss');
+          const n = hid.value.split('\n').length;
+          box.querySelector('.flist').insertAdjacentHTML('beforeend', '<span class="fchip">' + n + '번 파일</span>');
+          box.querySelector('.fbtn').firstChild.textContent = '더 올리기';
+          const ph = box.querySelector('.fph'); if (ph) ph.remove();
+          if (r.fill) { Object.keys(r.fill).forEach(x => setVal(x, r.fill[x])); bot('공문을 읽어서 칸을 채웠어요. 맞는지 확인해 주세요. (직접 고친 칸은 그대로 뒀어요)'); }
+          else bot(first ? '공문을 올렸어요.' : '파일을 더 올렸어요.');
+        }
+      };
+    });
     // 칩 누르기 · 목록 열기
     d.addEventListener('click', e => {
       const chip = e.target.closest('.chip');
@@ -249,13 +298,14 @@
         const set = chip.closest('.chipset'), hid = set.querySelector('input');
         set.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === chip));
         hid.value = chip.dataset.v; f[hid.dataset.k] = hid.value; set.classList.remove('miss');
+        if (e.isTrusted) touched[hid.dataset.k] = 1;
         return;
       }
       const pb = e.target.closest('.pickbtn');
       if (pb && !pb.disabled) {
         const k = pb.dataset.open, hid = pb.querySelector('input');
         openPick(pb.dataset.label, pickOpts[k], hid.value, val => {
-          hid.value = val; f[k] = val; pb.classList.remove('miss');
+          hid.value = val; f[k] = val; pb.classList.remove('miss'); touched[k] = 1;
           const o = pickOpts[k].find(x => x.v === val), sp = pb.querySelector('span');
           sp.textContent = (o && o.t) || '눌러서 고르기'; sp.className = val ? '' : 'ph';
         });
@@ -276,6 +326,28 @@
         close(); b.textContent = c.danger ? '지웠어요' : '저장됨'; bot(r.reply);
       });
     };
+  }
+
+  // 파일 → dataURL (사진은 줄여서 JPEG로)
+  function fileData(file) {
+    return new Promise((ok, no) => {
+      const rd = new FileReader();
+      rd.onerror = () => no(new Error('읽기 실패'));
+      rd.onload = () => {
+        const url = rd.result;
+        if (!/^image\//.test(file.type) || /gif/.test(file.type)) return ok(url);
+        const img = new Image();
+        img.onerror = () => ok(url);
+        img.onload = () => {
+          const k = Math.min(1, 2000 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+          cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          ok(cv.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = url;
+      };
+      rd.readAsDataURL(file);
+    });
   }
 
   // 아래에서 올라오는 고르기 목록
