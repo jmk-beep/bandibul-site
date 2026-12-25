@@ -77,7 +77,9 @@
   .fchip img { width: 40px; height: 40px; object-fit: cover; border-radius: 9px; margin-left: -6px; }
   .fchip b { background: #fff; color: #b0564c; border-radius: 999px; padding: 3px 9px; font-size: 12.5px; font-weight: 700; }
   .m.me img { display: block; max-width: 180px; max-height: 180px; border-radius: 12px; margin-bottom: 4px; }
-  #pic { background: #fff; color: var(--ink); border: 1.5px solid #f1e2d0 !important; }
+  #pic { background: #fff; color: var(--coral); border: 1.5px solid #f1e2d0 !important; }
+  footer button.ic { width: 42px; height: 42px; padding: 0; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 2px; }
+  .m.me .pics { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; } .m.me .pics img { width: 84px; height: 84px; max-width: none; object-fit: cover; margin: 0; }
   .fbtn { display: inline-flex; justify-content: center; align-items: center; border: 1.5px dashed #f2a3b4; background: #fff7f9; color: #d94f6e; border-radius: 12px; padding: 10px 12px; font-size: 15px; font-weight: 700; }
   .fph { font-size: 12.5px; color: #9b8b7c; line-height: 1.4; }
   .chipset { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px; border-radius: 14px; }
@@ -173,7 +175,7 @@
   // ----- 채팅 -----
   function showChat() {
     $('#app').innerHTML = '<header><img src="icon-192.png" alt=""><b>반디온<small>반딧불 업무 도우미</small></b><button id="menu">설정</button></header><div id="log"></div>'
-      + '<footer><button id="mic" title="말로 하기" style="display:none">말하기</button><button id="pic" title="사진 보내기">사진</button><input id="picf" type="file" accept="image/*,application/pdf" hidden><textarea id="tx" rows="1" placeholder="적어 주세요"></textarea><button id="send" title="보내기">보내기</button></footer>';
+      + '<footer><button id="pic" class="ic" title="사진 올리기" aria-label="사진 올리기"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button><input id="picf" type="file" accept="image/*" multiple hidden><textarea id="tx" rows="1" placeholder="적어 주세요"></textarea><button id="mic" class="ic" title="말로 하기" aria-label="말로 하기" style="display:none"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button id="send" title="보내기">보내기</button></footer>';
     bot((st.이름 || '') + '님, 어떤 업무를 도와드릴까요?');   // 서버 인사와 같게 (먼저 보였다가 바뀌지 않게)
     const hi = $('#log .m.bot');
     if (window.BDB_SAMSUNG && standalone() && !localStorage.getItem('bdbSamsungTip')) {
@@ -186,7 +188,7 @@
     tx.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } };
     $('#send').onclick = send;
     $('#pic').onclick = () => { if (!busy) $('#picf').click(); };
-    $('#picf').onchange = () => { const fl = $('#picf').files[0]; $('#picf').value = ''; if (fl) sendPhoto(fl); };
+    $('#picf').onchange = () => { const fl = Array.from($('#picf').files || []); $('#picf').value = ''; if (fl.length) sendPhoto(fl); };
     $('#menu').onclick = menu;
     setupMic();
     if (!standalone() && (deferred || isIOS())) { const d = document.createElement('div'); d.className = 'inst-bar'; d.innerHTML = installHtml(); $('#log').prepend(d); bindInstall(); }
@@ -276,14 +278,16 @@
     };
     // 파일 올리기: 사진은 휴대폰에서 줄여서(긴 쪽 2000px), PDF는 그대로. AI가 읽는 칸(영수증·공문)은 첫 파일을 읽어 칸을 채운다
     d.querySelectorAll('.filebox input[type=file]').forEach(inp => {
-      inp.onchange = async () => {
-        const box = inp.closest('.filebox'), hid = box.querySelector('input[type=hidden]'), k = hid.dataset.k, what = box.dataset.what;
-        const files = Array.from(inp.files || []); inp.value = '';
-        for (const file of files) {
+      const box = inp.closest('.filebox');
+      inp.onchange = () => { const files = Array.from(inp.files || []); inp.value = ''; box._add(files); };
+      box._add = async (files, ready) => {
+        const hid = box.querySelector('input[type=hidden]'), k = hid.dataset.k, what = box.dataset.what;
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
           const first = !hid.value && !!box.dataset.read;
           const w = bot(what + (first ? '을 올리고 읽는 중…' : '을 올리는 중…'), 'wait');
           let data;
-          try { data = await fileData(file); } catch (er) { w.remove(); bot('파일을 읽지 못했어요: ' + (er.message || er), 'err'); continue; }
+          try { data = (ready && ready[i]) || await fileData(file); } catch (er) { w.remove(); bot('파일을 읽지 못했어요: ' + (er.message || er), 'err'); continue; }
           const r = await call('file', { kind: c.kind, field: k, name: file.name || what, data: data, read: first });
           w.remove();
           if (!r.ok) { if (!r.relogin) bot(r.error, 'err'); continue; }
@@ -347,23 +351,36 @@
   const fchip = (u, i) => '<span class="fchip" data-u="' + esc(u) + '">' + (THUMB[u] ? '<img src="' + THUMB[u] + '" alt="">' : '') + (i + 1) + '번<b>빼기</b></span>';
 
   // 채팅 아래 [사진]: 사진·PDF를 보내면 업무시스템 AI가 무엇인지 보고 맞는 업무 카드를 채워서 띄움 (적어 둔 글은 함께 보냄)
-  function sendPhoto(file) {
+  function sendPhoto(files) {
     if (busy) return;
+    files = [].concat(files).slice(0, 20);
+    const file = files[0], rest = files.slice(1);
     const tx = $('#tx'), t = tx.value.trim();
     tx.value = ''; tx.oninput();
     busy = true;
-    const w = bot('사진을 보고 있어요…', 'wait');
-    fileData(file).then(data => {
+    const w = bot(files.length > 1 ? '사진 ' + files.length + '장 중 첫 장을 보고 있어요…' : '사진을 보고 있어요…', 'wait');
+    Promise.all(files.map(f => fileData(f).catch(() => null))).then(all => {
+      const data = all[0];
+      if (!data) throw new Error('읽기 실패');
       const m = document.createElement('div'); m.className = 'm me';
-      if (/^data:image/.test(data)) { const im = document.createElement('img'); im.src = data; m.appendChild(im); } else m.appendChild(document.createTextNode('[PDF] ' + (file.name || '')));
+      const pics = document.createElement('div'); pics.className = files.length > 1 ? 'pics' : '';
+      all.forEach((d, i) => { if (!d) return; if (/^data:image/.test(d)) { const im = document.createElement('img'); im.src = d; pics.appendChild(im); } else pics.appendChild(document.createTextNode('[PDF] ' + (files[i].name || ''))); });
+      m.appendChild(pics);
       if (t) m.appendChild(document.createTextNode(t));
       $('#log').insertBefore(m, w.parentNode); scroll();
       return call('photo', { data: data, name: file.name || '', text: t }).then(r => {
         busy = false; w.remove();
         if (!r.ok) { if (!r.relogin) bot(r.error, 'err'); return; }
-        if (r.card && /^data:image/.test(data)) Object.keys(r.card.칸 || {}).forEach(k => { const v = String(r.card.칸[k] || ''); if (/^https?:/.test(v) && v.indexOf('\n') === -1) THUMB[v] = data; });
+        let first = '';
+        if (r.card) Object.keys(r.card.칸 || {}).forEach(k => { const v = String(r.card.칸[k] || ''); if (/^https?:/.test(v) && v.indexOf('\n') === -1) { first = v; if (/^data:image/.test(data)) THUMB[v] = data; } });
         if (r.reply) bot(r.reply);
-        if (r.card) card(r.card);
+        if (!r.card) { if (rest.length) bot('나머지 ' + rest.length + '장은 올리지 않았어요.', 'err'); return; }
+        card(r.card);
+        if (!rest.length) return;
+        // 첫 장이 들어간 사진 칸을 찾아 나머지를 이어 올림
+        const box = Array.from((Array.from(document.querySelectorAll('#log .card')).pop() || document).querySelectorAll('.filebox')).find(b => first && b.querySelector('input[type=hidden]').value.indexOf(first) !== -1);
+        if (box && box._add) box._add(rest, all.slice(1));
+        else bot('이 업무 칸에는 첫 장만 넣었어요. 나머지는 카드의 사진 칸에서 더 올려 주세요.');
       });
     }).catch(er => { busy = false; w.remove(); bot('사진을 읽지 못했어요: ' + (er.message || er), 'err'); });
   }
@@ -407,6 +424,7 @@
 
   // 말로 하기 (브라우저가 지원할 때만. 안 되면 휴대폰 키보드의 마이크 버튼을 쓰면 돼요)
   // 한 번 누르면 켜지고 [그만]을 누를 때까지 계속 듣는다. 브라우저가 말이 끊겼다고 스스로 멈추면 바로 다시 켠다 (최대 3분)
+  const MIC_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>', STOP_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>';
   function setupMic() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return;
@@ -415,7 +433,7 @@
     const tx = () => $('#tx');
     const stop = () => {
       on = false; clearTimeout(timer);
-      btn.classList.remove('on'); btn.textContent = '말하기';
+      btn.classList.remove('on'); btn.innerHTML = MIC_SVG; btn.title = '말로 하기';
       if (rec) { try { rec.stop(); } catch (e) { /* 이미 멈춤 */ } }
     };
     const start = () => {
@@ -438,7 +456,7 @@
       if (on) { stop(); return; }
       on = true; until = Date.now() + 180000;
       done = tx().value ? tx().value.trimEnd() + ' ' : '';
-      btn.classList.add('on'); btn.textContent = '그만';
+      btn.classList.add('on'); btn.innerHTML = STOP_SVG; btn.title = '그만 듣기';
       timer = setTimeout(stop, 180000);
       try { start(); } catch (e) { stop(); }
     };
