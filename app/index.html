@@ -79,6 +79,14 @@
   .m.me img { display: block; max-width: 180px; max-height: 180px; border-radius: 12px; margin-bottom: 4px; }
   #pic { background: #fff; color: var(--coral); border: 1.5px solid #f1e2d0 !important; }
   footer button.ic { width: 42px; height: 42px; padding: 0; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 2px; }
+  .prev { padding: 10px 12px 2px; background: rgba(255,255,255,.96); border-radius: 22px 22px 0 0; box-shadow: 0 -4px 16px rgba(200,140,110,.12); }
+  .prev:not([hidden]) + footer { border-radius: 0; box-shadow: none; }
+  .prev .ps { display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px 4px; }
+  .prev .pv { position: relative; flex: none; width: 68px; height: 68px; border-radius: 14px; overflow: hidden; background: #fff6e8; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--muted); }
+  .prev .pv img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .prev .pv button { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; background: rgba(40,30,30,.6); color: #fff; font-size: 14px; line-height: 22px; }
+  .prev .ph2 { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .prev .ph2 span { flex: 1; } .prev .ph2 button { border: 0; background: none; color: var(--coral); font-size: 13px; font-weight: 700; padding: 2px 4px; }
   .m.me .pics { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; } .m.me .pics img { width: 84px; height: 84px; max-width: none; object-fit: cover; margin: 0; }
   .fbtn { display: inline-flex; justify-content: center; align-items: center; border: 1.5px dashed #f2a3b4; background: #fff7f9; color: #d94f6e; border-radius: 12px; padding: 10px 12px; font-size: 15px; font-weight: 700; }
   .fph { font-size: 12.5px; color: #9b8b7c; line-height: 1.4; }
@@ -175,7 +183,7 @@
   // ----- 채팅 -----
   function showChat() {
     $('#app').innerHTML = '<header><img src="icon-192.png" alt=""><b>반디온<small>반딧불 업무 도우미</small></b><button id="menu">설정</button></header><div id="log"></div>'
-      + '<footer><button id="pic" class="ic" title="사진 올리기" aria-label="사진 올리기"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button><input id="picf" type="file" accept="image/*" multiple hidden><textarea id="tx" rows="1" placeholder="적어 주세요"></textarea><button id="mic" class="ic" title="말로 하기" aria-label="말로 하기" style="display:none"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button id="send" title="보내기">보내기</button></footer>';
+      + '<div id="prev" class="prev" hidden></div><footer><button id="pic" class="ic" title="사진 올리기" aria-label="사진 올리기"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button><input id="picf" type="file" accept="image/*" multiple hidden><textarea id="tx" rows="1" placeholder="적어 주세요"></textarea><button id="mic" class="ic" title="말로 하기" aria-label="말로 하기" style="display:none"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button id="send" title="보내기">보내기</button></footer>';
     bot((st.이름 || '') + '님, 어떤 업무를 도와드릴까요?');   // 서버 인사와 같게 (먼저 보였다가 바뀌지 않게)
     const hi = $('#log .m.bot');
     if (window.BDB_SAMSUNG && standalone() && !localStorage.getItem('bdbSamsungTip')) {
@@ -188,7 +196,7 @@
     tx.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } };
     $('#send').onclick = send;
     $('#pic').onclick = () => { if (!busy) $('#picf').click(); };
-    $('#picf').onchange = () => { const fl = Array.from($('#picf').files || []); $('#picf').value = ''; if (fl.length) sendPhoto(fl); };
+    $('#picf').onchange = () => { const fl = Array.from($('#picf').files || []); $('#picf').value = ''; if (fl.length) pendAdd(fl); };
     $('#menu').onclick = menu;
     setupMic();
     if (!standalone() && (deferred || isIOS())) { const d = document.createElement('div'); d.className = 'inst-bar'; d.innerHTML = installHtml(); $('#log').prepend(d); bindInstall(); }
@@ -205,8 +213,25 @@
   }
   function me(t) { const d = document.createElement('div'); d.className = 'm me'; d.textContent = t; $('#log').appendChild(d); scroll(); }
 
+  // 고른 사진: 바로 보내지 않고 입력칸 위에 미리 보기 → 어떤 업무인지 적고 [보내기]
+  let PEND = [];
+  function pendAdd(fl) { PEND = PEND.concat(fl).slice(0, 20); pendDraw(); $('#tx').focus(); }
+  function pendDraw() {
+    const p = $('#prev'), tx = $('#tx');
+    PEND.forEach(f => { if (!f._u && /^image\//.test(f.type)) f._u = URL.createObjectURL(f); });
+    p.hidden = !PEND.length;
+    tx.placeholder = PEND.length ? '어떤 업무예요? (예: 주유 영수증, 사진첩)' : '적어 주세요';
+    if (!PEND.length) { p.innerHTML = ''; return; }
+    p.innerHTML = '<div class="ph2"><span>사진 ' + PEND.length + '장 · 어떤 업무인지 적고 [보내기]를 눌러 주세요. 안 적으면 반디온이 사진을 보고 골라요.</span><button type="button" data-clear>모두 빼기</button></div>'
+      + '<div class="ps">' + PEND.map((f, i) => '<div class="pv">' + (f._u ? '<img src="' + f._u + '" alt="">' : 'PDF') + '<button type="button" data-rm="' + i + '" aria-label="빼기">×</button></div>').join('') + '</div>';
+    p.onclick = e => { const b = e.target.closest('button'); if (!b) return;
+      const gone = b.dataset.clear !== undefined ? PEND : [PEND[+b.dataset.rm]];
+      gone.forEach(f => { if (f && f._u) URL.revokeObjectURL(f._u); });
+      PEND = b.dataset.clear !== undefined ? [] : PEND.filter((_, i) => i !== +b.dataset.rm); pendDraw(); };
+  }
   function send() {
     const tx = $('#tx'), t = tx.value.trim();
+    if (PEND.length) { if (busy) return; const fl = PEND; PEND = []; pendDraw(); sendPhoto(fl); setTimeout(() => fl.forEach(f => { if (f._u) URL.revokeObjectURL(f._u); }), 60000); return; }
     if (!t || busy) return;
     tx.value = ''; tx.oninput();
     me(t);
