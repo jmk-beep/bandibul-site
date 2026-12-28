@@ -307,23 +307,38 @@
       inp.onchange = () => { const files = Array.from(inp.files || []); inp.value = ''; box._add(files); };
       box._add = async (files, ready) => {
         const hid = box.querySelector('input[type=hidden]'), k = hid.dataset.k, what = box.dataset.what;
-        for (let i = 0; i < files.length; i++) {
-          const file = files[i];
-          const first = !hid.value && !!box.dataset.read;
-          const w = bot(what + (first ? '을 올리고 읽는 중…' : '을 올리는 중…'), 'wait');
-          let data;
-          try { data = (ready && ready[i]) || await fileData(file); } catch (er) { w.remove(); bot('파일을 읽지 못했어요: ' + (er.message || er), 'err'); continue; }
-          const r = await call('file', { kind: c.kind, field: k, name: file.name || what, data: data, read: first });
-          w.remove();
-          if (!r.ok) { if (!r.relogin) bot(r.error, 'err'); continue; }
+        const put = (r, data) => {
           if (/^data:image/.test(data)) THUMB[r.url] = data;
           hid.value = (hid.value ? hid.value + '\n' : '') + r.url; f[k] = hid.value; box.classList.remove('miss');
           box.querySelector('.flist').insertAdjacentHTML('beforeend', fchip(r.url, hid.value.split('\n').length - 1));
           box.querySelector('.fbtn').firstChild.textContent = '더 올리기';
           const ph = box.querySelector('.fph'); if (ph) ph.remove();
-          if (r.fill) { Object.keys(r.fill).forEach(x => setVal(x, r.fill[x])); bot(what + '을 읽어서 칸을 채웠어요. 맞는지 확인해 주세요. (직접 고친 칸은 그대로 뒀어요)'); }
-          else bot(what + '을 올렸어요.');
+        };
+        const one = async (i, read) => {
+          const file = files[i];
+          let data;
+          try { data = (ready && ready[i]) || await fileData(file); } catch (er) { bot('파일을 읽지 못했어요: ' + (er.message || er), 'err'); return null; }
+          const r = await call('file', { kind: c.kind, field: k, name: file.name || what, data: data, read: read });
+          if (!r.ok) { if (!r.relogin) bot(r.error, 'err'); return null; }
+          put(r, data);
+          return r;
+        };
+        let i0 = 0;
+        // AI가 읽는 칸(영수증·공문)의 첫 파일은 먼저 올려 읽고 칸을 채운다
+        if (!hid.value && box.dataset.read && files.length) {
+          const w = bot(what + '을 올리고 읽는 중…', 'wait');
+          const r = await one(0, true); w.remove(); i0 = 1;
+          if (r && r.fill) { Object.keys(r.fill).forEach(x => setVal(x, r.fill[x])); bot(what + '을 읽어서 칸을 채웠어요. 맞는지 확인해 주세요. (직접 고친 칸은 그대로 뒀어요)'); }
+          else if (r) bot(what + '을 올렸어요.');
         }
+        const n = files.length - i0; if (n <= 0) return;
+        // 나머지는 세 장씩 동시에 올린다 (한 장씩 차례로 올리면 장수만큼 기다려야 해서)
+        const w = bot(what + (n > 1 ? ' ' + n + '장을 올리는 중… (0/' + n + ')' : '을 올리는 중…'), 'wait');
+        let next = i0, got = 0, fin = 0;
+        const worker = async () => { while (next < files.length) { const i = next++; const r = await one(i, false); fin++; if (r) got++; if (n > 1) w.textContent = what + ' ' + n + '장을 올리는 중… (' + fin + '/' + n + ')'; } };
+        await Promise.all([worker(), worker(), worker()]);
+        w.remove();
+        if (got) bot(n > 1 ? what + ' ' + got + '장을 올렸어요.' : what + '을 올렸어요.');
       };
     });
     // 올린 파일 빼기
@@ -393,7 +408,9 @@
       m.appendChild(pics);
       if (t) m.appendChild(document.createTextNode(t));
       $('#log').insertBefore(m, w.parentNode); scroll();
-      return call('photo', { data: data, name: file.name || '', text: t }).then(r => {
+      // 무엇인지 알아보는 데는 작은 사진(긴 쪽 512px)이면 충분해서 함께 보낸다
+      const small = /^image\//.test(file.type) && !/gif/.test(file.type) ? fileData(file, 512, 0.6).catch(() => '') : Promise.resolve('');
+      return small.then(sm => call('photo', { data: data, small: sm, name: file.name || '', text: t })).then(r => {
         busy = false; w.remove();
         if (!r.ok) { if (!r.relogin) bot(r.error, 'err'); return; }
         let first = '';
@@ -410,8 +427,9 @@
     }).catch(er => { busy = false; w.remove(); bot('사진을 읽지 못했어요: ' + (er.message || er), 'err'); });
   }
 
-  // 파일 → dataURL (사진은 줄여서 JPEG로)
-  function fileData(file) {
+  // 파일 → dataURL (사진은 줄여서 JPEG로: 긴 쪽 1600px이면 영수증 글씨도 충분히 읽혀요. 작을수록 빨리 올라가요)
+  // max·q를 주면 그 크기로 (AI가 무엇인지 알아보기만 할 작은 사진)
+  function fileData(file, max, q) {
     return new Promise((ok, no) => {
       const rd = new FileReader();
       rd.onerror = () => no(new Error('읽기 실패'));
@@ -421,10 +439,10 @@
         const img = new Image();
         img.onerror = () => ok(url);
         img.onload = () => {
-          const k = Math.min(1, 2000 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+          const k = Math.min(1, (max || 1600) / Math.max(img.width, img.height)), cv = document.createElement('canvas');
           cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
           cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-          ok(cv.toDataURL('image/jpeg', 0.85));
+          ok(cv.toDataURL('image/jpeg', q || 0.82));
         };
         img.src = url;
       };
