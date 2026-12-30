@@ -393,8 +393,9 @@ function formatDateKST_(dateValue) {
   return dateValue;
 }
 
-// 모든 홈페이지 파일이 저장될 상위 폴더: 내 드라이브 > 2.반딧불 업무 > 홈페이지관련
-const HOMEPAGE_FOLDER_ID = '1kWu_Z-VwVOpYwxuSTtHnEKvPSSJ4-133';
+// 모든 홈페이지 파일이 저장될 상위 폴더: 공유 드라이브 「웹앱 데이터베이스」 > 홈페이지
+// (예전 자리: 내 드라이브 > 2. 반딧불 홈페이지(DB) — 하위 폴더는 이름으로 찾으므로 안의 폴더째 옮기면 그대로 씀)
+const HOMEPAGE_FOLDER_ID = '1WGHeGLbuo7v4ARvdxcpFBgjVKmDE8jN6';
 
 function getOrCreateDriveFolder_(name) {
   const parent = DriveApp.getFolderById(HOMEPAGE_FOLDER_ID);
